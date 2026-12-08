@@ -1,0 +1,65 @@
+# Workflow «Agente BMX-Race» · versione 1 (08/12/2026) · Progetto LA28 · scheda 71
+# Da mettere nel repository vier80/agente-bmx come:
+#   .github/workflows/bmx.yml      (Add file → Create new file)
+# Si lancia a mano: Actions → Agente BMX-Race → Run workflow.
+# Con dry_run = "true" (predefinito) legge DataRide ma NON scrive su Notion.
+
+name: Agente BMX-Race
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Solo prova (non scrive su Notion)?"
+        type: choice
+        options: ["true", "false"]
+        default: "true"
+      solo_gara:
+        description: "Facoltativo: solo le gare il cui nome contiene questo testo (es. Round 10) oppure il loro numero DataRide"
+        default: ""
+      data_inizio:
+        description: "Prima data da leggere (AAAA-MM-GG)"
+        default: "2025-01-01"
+
+# Un lancio alla volta: due lanci insieme potrebbero scrivere doppioni in Notion
+concurrency:
+  group: agente-bmx
+  cancel-in-progress: false
+
+jobs:
+  agente:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      # 1. Scarica i file del repository
+      - uses: actions/checkout@v4
+
+      # 2. Prepara Python
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 3. Installa le librerie (requirements.txt: requests)
+      - name: Installa il necessario
+        run: pip install -r requirements.txt
+
+      # 4. Legge DataRide e (se dry_run = false) scrive su Notion
+      - name: Legge UCI DataRide e scrive su Notion
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DATABASE_ID: ${{ secrets.NOTION_DATABASE_ID }}
+          DRY_RUN: ${{ inputs.dry_run || 'true' }}
+          SOLO_GARA: ${{ inputs.solo_gara }}
+          DATA_INIZIO: ${{ inputs.data_inizio || '2025-01-01' }}
+        run: python -u scrape_bmx.py
+
+      # 5. Conserva rapporto e CSV (scaricabili da «Artifacts»)
+      - name: Conserva rapporto e CSV
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapporto-bmx
+          path: |
+            rapporto_bmx.txt
+            prova_bmx.csv
+          if-no-files-found: ignore
