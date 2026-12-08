@@ -1,0 +1,49 @@
+# Workflow «Sonda BMX» · versione 1 (08/12/2026) · Progetto LA28
+# Da mettere nel repository vier80/agente-bmx come:
+#   .github/workflows/sonda.yml
+# Si lancia SOLO a mano: Actions → «Sonda BMX» → Run workflow.
+# Non usa segreti e non scrive in Notion: fa solo una prova di lettura.
+
+name: Sonda BMX
+
+on:
+  workflow_dispatch:
+    inputs:
+      anni:
+        description: "Anni da controllare (scrivi solo i numeri, es. 2025,2026)"
+        required: false
+        default: "2025,2026"
+
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # 1. Scarica i file del repository nella macchina di GitHub
+      - uses: actions/checkout@v4
+
+      # 2. Prepara Python
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 3. Installa le librerie elencate in requirements.txt
+      - name: Installa le librerie
+        run: pip install -r requirements.txt
+
+      # 4. Lancia la sonda (finisce sempre «verde»: il verdetto è nel rapporto)
+      - name: Lancia la sonda
+        env:
+          ANNI: ${{ inputs.anni }}
+        run: python sonda_bmx.py
+
+      # 5. Salva rapporto e risposte scaricate negli Artifacts (scaricabili come zip)
+      - name: Salva il rapporto
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapporto-sonda-bmx
+          path: |
+            rapporto_sonda.txt
+            pagine/
+          if-no-files-found: warn
